@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BAPORS Bea Cukai Halim — Dashboard Anggaran & Kegiatan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Library Grafik & Ekspor Laporan -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+</head>
+<body>
+  <!-- Toast Notifikasi -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN AUTENTIKASI (LOGIN & REQUEST USER BARU)                       -->
+  <!-- ===================================================================== -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-badge">BC</div>
+        <div>
+          <h1>BAPORS Bea Cukai Halim</h1>
+          <p class="text-muted">KPPBC TMP A Jakarta • SK KEP-999/KBC.0801/2026</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="login">Masuk</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Request User Baru</button>
+      </div>
+
+      <!-- Form Login Email -->
+      <form id="form-login" class="auth-form">
+        <div class="form-group">
+          <label for="login-email">Email Google Terdaftar</label>
+          <input type="email" id="login-email" required placeholder="nama@gmail.com" autocomplete="email" />
+        </div>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">Masuk ke Dashboard</button>
+        <div class="auth-footer-link">
+          <button type="button" id="btn-toggle-darurat" class="btn-link">Akses Darurat Admin</button>
+        </div>
+      </form>
+
+      <!-- Form Login Darurat -->
+      <form id="form-darurat" class="auth-form hidden">
+        <div class="form-group">
+          <label for="darurat-user">Username Darurat</label>
+          <input type="text" id="darurat-user" required placeholder="darurat" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="darurat-pass">Password Darurat</label>
+          <input type="password" id="darurat-pass" required placeholder="Masukkan sandi dari log setup" autocomplete="current-password" />
+        </div>
+        <button type="submit" id="btn-darurat-submit" class="btn btn-warning btn-block">Masuk Mode Darurat</button>
+        <div class="auth-footer-link">
+          <button type="button" id="btn-back-login" class="btn-link">Kembali ke Login Email</button>
+        </div>
+      </form>
+
+      <!-- Form Request User Baru -->
+      <form id="form-register" class="auth-form hidden">
+        <div class="form-group">
+          <label for="reg-nip">NIP (18 Digit)</label>
+          <input type="text" id="reg-nip" required maxlength="18" pattern="\d{18}" placeholder="Contoh: 199001012015021001" />
+        </div>
+        <div class="form-group">
+          <label for="reg-nama">Nama Lengkap</label>
+          <input type="text" id="reg-nama" required placeholder="Nama sesuai SK" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reg-jabatan">Jabatan</label>
+            <input type="text" id="reg-jabatan" required placeholder="Koordinator / Anggota" />
+          </div>
+          <div class="form-group">
+            <label for="reg-cabor">Cabor (Opsional)</label>
+            <select id="reg-cabor">
+              <option value="">- Tidak Ada / Umum -</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Email Google</label>
+          <input type="email" id="reg-email" required placeholder="nama@gmail.com" />
+        </div>
+        <button type="submit" id="btn-reg-submit" class="btn btn-primary btn-block">Kirim Pengajuan Akun</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- APLIKASI UTAMA (SPA INSTAN 0 MS ANTAR MENU)                           -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Sidebar Navigasi -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge">BC</div>
+        <div class="brand-text">
+          <strong>BAPORS Halim</strong>
+          <span>Anggaran &amp; Kegiatan</span>
+        </div>
+        <button type="button" id="btn-close-sidebar" class="icon-btn mobile-only" aria-label="Tutup menu">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-dot"></span> Dashboard RAB
+        </button>
+        <button type="button" class="nav-item" data-view="rab">
+          <span class="nav-dot"></span> Rincian RAB
+        </button>
+        <button type="button" class="nav-item" data-view="rencana">
+          <span class="nav-dot"></span> Rencana Biaya Cabor
+        </button>
+        <button type="button" class="nav-item" data-view="permintaan">
+          <span class="nav-dot"></span> Permintaan Dana
+          <span id="badge-pending" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="kegiatan">
+          <span class="nav-dot"></span> Kegiatan Cabor
+        </button>
+        <button type="button" class="nav-item" data-view="pengurus">
+          <span class="nav-dot"></span> Informasi Kepengurusan
+        </button>
+        <button type="button" class="nav-item hidden" data-view="admin" id="nav-admin">
+          <span class="nav-dot"></span> Panel Admin
+          <span id="badge-req-user" class="nav-badge hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div class="user-avatar" id="user-avatar">U</div>
+          <div class="user-meta">
+            <strong id="user-name">-</strong>
+            <span id="user-role" class="text-muted">-</span>
+          </div>
+        </div>
+        <button type="button" id="btn-logout" class="btn btn-outline btn-block btn-sm">Keluar</button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Area Konten Utama -->
+    <main class="main-content">
+      <!-- Bar Atas (Header & Filter Global) -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-open-sidebar" class="icon-btn mobile-only" aria-label="Buka menu">&#9776;</button>
+          <div>
+            <h2 id="page-title">Dashboard RAB</h2>
+            <span id="sync-status" class="sync-status">Memuat data...</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <select id="filter-cabor" class="filter-select" aria-label="Filter Cabor">
+            <option value="ALL">Semua Cabor</option>
+          </select>
+          <select id="filter-periode" class="filter-select" aria-label="Filter Periode">
+            <option value="ALL">Semua Periode</option>
+            <option value="2026">Tahun 2026</option>
+            <option value="2027">Tahun 2027</option>
+          </select>
+          <button type="button" id="btn-refresh" class="btn btn-outline btn-sm" title="Segarkan data dari server">Segarkan</button>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: DASHBOARD RAB (GRID 12 KOLOM SESUAI REFERENSI)            -->
+      <!-- ================================================================= -->
+      <section id="view-dashboard" class="view-section">
+        <!-- Baris 1: 4 Kartu KPI Solid -->
+        <div class="kpi-grid">
+          <article class="kpi-card kpi-green">
+            <span class="kpi-label">Total Pemasukan</span>
+            <strong class="kpi-value" id="kpi-pemasukan">Rp 0</strong>
+            <span class="kpi-sub" id="kpi-pemasukan-sub">0 transaksi</span>
+          </article>
+          <article class="kpi-card kpi-blue">
+            <span class="kpi-label">Total Pengeluaran</span>
+            <strong class="kpi-value" id="kpi-pengeluaran">Rp 0</strong>
+            <span class="kpi-sub" id="kpi-pengeluaran-sub">0 transaksi</span>
+          </article>
+          <article class="kpi-card kpi-red">
+            <span class="kpi-label">Saldo Kas</span>
+            <strong class="kpi-value" id="kpi-saldo">Rp 0</strong>
+            <span class="kpi-sub">Pemasukan - Pengeluaran</span>
+          </article>
+          <article class="kpi-card kpi-yellow">
+            <span class="kpi-label">Permintaan Menunggu</span>
+            <strong class="kpi-value" id="kpi-menunggu">0</strong>
+            <span class="kpi-sub" id="kpi-menunggu-sub">Rp 0</span>
+          </article>
+        </div>
+
+        <!-- Baris 2: 2 Panel Grafik (8 Kolom + 4 Kolom) -->
+        <div class="grid-12 mt-16">
+          <div class="panel col-8">
+            <div class="panel-header">
+              <h3>Tren Pemasukan vs Pengeluaran</h3>
+              <button type="button" class="btn-ghost-sm" data-download-chart="chart-tren">Unduh PNG</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-tren"></canvas>
+              <div class="chart-empty hidden" id="empty-chart-tren">Belum ada data</div>
+            </div>
+          </div>
+
+          <div class="panel col-4">
+            <div class="panel-header">
+              <h3>Pengeluaran per Cabor</h3>
+              <button type="button" class="btn-ghost-sm" data-download-chart="chart-cabor-bar">Unduh PNG</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-cabor-bar"></canvas>
+              <div class="chart-empty hidden" id="empty-chart-cabor-bar">Belum ada data</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris 3: 3 Panel (4 + 4 + 4 Kolom) -->
+        <div class="grid-12 mt-16">
+          <div class="panel col-4">
+            <div class="panel-header">
+              <h3>Komposisi Pengeluaran</h3>
+              <button type="button" class="btn-ghost-sm" data-download-chart="chart-komposisi">Unduh PNG</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-komposisi"></canvas>
+              <div class="chart-empty hidden" id="empty-chart-komposisi">Belum ada data</div>
+            </div>
+          </div>
+
+          <div class="panel col-4">
+            <div class="panel-header">
+              <h3>Top Cabor</h3>
+              <button type="button" class="btn-ghost-sm" data-download-chart="chart-top-cabor">Unduh PNG</button>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-top-cabor"></canvas>
+              <div class="chart-empty hidden" id="empty-chart-top-cabor">Belum ada data</div>
+            </div>
+          </div>
+
+          <div class="panel col-4">
+            <div class="panel-header">
+              <h3>Realisasi Rencana</h3>
+              <button type="button" class="btn-ghost-sm" data-download-chart="chart-realisasi">Unduh PNG</button>
+            </div>
+            <div class="realisasi-metric">
+              <strong id="realisasi-persen" class="realisasi-big">0%</strong>
+              <span id="realisasi-detail" class="text-muted">Rp 0 dari Rp 0</span>
+            </div>
+            <div class="chart-wrap chart-wrap-sm">
+              <canvas id="chart-realisasi"></canvas>
+              <div class="chart-empty hidden" id="empty-chart-realisasi">Belum ada data</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: RINCIAN RAB (PEMASUKAN & PENGELUARAN)                     -->
+      <!-- ================================================================= -->
+      <section id="view-rab" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Rincian Pemasukan RAB</h3>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-primary btn-sm role-pengurus hidden" id="btn-open-modal-pemasukan">+ Input Pemasukan</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="rab-pemasukan">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="rab-pemasukan">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-rab-pemasukan">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Uraian</th>
+                  <th>Cabor</th>
+                  <th>Sumber</th>
+                  <th class="text-right">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel mt-16">
+          <div class="panel-header wrap">
+            <h3>Rincian Pengeluaran RAB (Otomatis dari Permintaan Disetujui)</h3>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="rab-pengeluaran">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="rab-pengeluaran">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-rab-pengeluaran">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>ID Permintaan</th>
+                  <th>Cabor</th>
+                  <th>Uraian</th>
+                  <th class="text-right">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: RENCANA BIAYA CABOR                                       -->
+      <!-- ================================================================= -->
+      <section id="view-rencana" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Rencana Anggaran per Cabor</h3>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-primary btn-sm role-pengurus hidden" id="btn-open-modal-rencana">+ Tambah Rencana</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="rencana">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="rencana">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-rencana">
+              <thead>
+                <tr>
+                  <th>Tahun</th>
+                  <th>Cabor</th>
+                  <th>Uraian Rencana</th>
+                  <th>Status</th>
+                  <th class="text-right">Anggaran</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: PERMINTAAN DANA & PERSETUJUAN BENDAHARA                   -->
+      <!-- ================================================================= -->
+      <section id="view-permintaan" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Daftar Permintaan Dana Kegiatan</h3>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-primary btn-sm role-pengurus hidden" id="btn-open-modal-permintaan">+ Ajukan Dana</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="permintaan">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="permintaan">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-permintaan">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Pemohon</th>
+                  <th>Cabor</th>
+                  <th>Uraian</th>
+                  <th class="text-right">Jumlah</th>
+                  <th>Status</th>
+                  <th>Bendahara / Catatan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 5: PENCATATAN KEGIATAN CABOR                                 -->
+      <!-- ================================================================= -->
+      <section id="view-kegiatan" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Realisasi Kegiatan BAPORS</h3>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-primary btn-sm role-pengurus hidden" id="btn-open-modal-kegiatan">+ Catat Kegiatan</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="kegiatan">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="kegiatan">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-kegiatan">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Cabor</th>
+                  <th>Nama Kegiatan</th>
+                  <th>Lokasi</th>
+                  <th>Peserta</th>
+                  <th class="text-right">Realisasi Biaya</th>
+                  <th>Bukti</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 6: INFORMASI KEPENGURUSAN (SK KEP-999/KBC.0801/2026)         -->
+      <!-- ================================================================= -->
+      <section id="view-pengurus" class="view-section hidden">
+        <div class="panel sk-banner">
+          <div>
+            <span class="badge badge-info">Dasar Hukum Resmi</span>
+            <h3 id="sk-nomor" class="mt-8">KEP-999/KBC.0801/2026</h3>
+            <p class="text-muted">Tanggal Penetapan: <span id="sk-tanggal">11 November 2026</span> • Total 96 Entri Jabatan (92 Orang Unik)</p>
+          </div>
+          <a id="sk-pdf-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm hidden">Buka PDF SK Resmi</a>
+        </div>
+
+        <div class="panel mt-16">
+          <div class="panel-header wrap">
+            <h3>Susunan Pengurus BAPORS</h3>
+            <div class="panel-actions">
+              <input type="search" id="search-pengurus" class="search-input" placeholder="Cari nama, NIP, cabor..." />
+              <button type="button" class="btn btn-outline btn-sm" data-export-excel="pengurus">Excel</button>
+              <button type="button" class="btn btn-outline btn-sm" data-export-pdf="pengurus">PDF</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-pengurus">
+              <thead>
+                <tr>
+                  <th>NIP</th>
+                  <th>Nama</th>
+                  <th>Jabatan</th>
+                  <th>Cabor</th>
+                  <th>Peran Aplikasi</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 7: PANEL ADMIN (USER, REQUEST USER, SK & MIGRASI)            -->
+      <!-- ================================================================= -->
+      <section id="view-admin" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Persetujuan Request User Baru</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-req-user">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>NIP</th>
+                  <th>Nama</th>
+                  <th>Jabatan / Cabor</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-12 mt-16">
+          <div class="panel col-6">
+            <div class="panel-header">
+              <h3>Perbarui Tautan PDF SK</h3>
+            </div>
+            <form id="form-update-sk" class="stack-form">
+              <div class="form-group">
+                <label for="admin-sk-nomor">Nomor SK</label>
+                <input type="text" id="admin-sk-nomor" required />
+              </div>
+              <div class="form-group">
+                <label for="admin-sk-tanggal">Tanggal SK</label>
+                <input type="date" id="admin-sk-tanggal" required />
+              </div>
+              <div class="form-group">
+                <label for="admin-sk-pdf">Tautan Google Drive PDF SK</label>
+                <input type="url" id="admin-sk-pdf" placeholder="https://drive.google.com/file/d/..." />
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Simpan Informasi SK</button>
+            </form>
+          </div>
+
+          <div class="panel col-6">
+            <div class="panel-header">
+              <h3>Migrasi / Delta-Sync Spreadsheet Lama</h3>
+            </div>
+            <form id="form-migrasi" class="stack-form">
+              <div class="form-group">
+                <label for="migrasi-source">URL atau ID Spreadsheet Sumber (Hanya Baca)</label>
+                <input type="text" id="migrasi-source" required placeholder="Tempel URL atau ID spreadsheet lama" />
+              </div>
+              <div class="panel-actions">
+                <button type="button" id="btn-migrasi-dry" class="btn btn-outline btn-sm">1. Pindai (Dry-Run)</button>
+                <button type="button" id="btn-migrasi-exec" class="btn btn-warning btn-sm" disabled>2. Eksekusi Migrasi</button>
+              </div>
+              <pre id="migrasi-output" class="code-box hidden"></pre>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel mt-16">
+          <div class="panel-header wrap">
+            <h3>Kelola Email &amp; Peran Pengurus (Sheet USER)</h3>
+            <input type="search" id="search-admin-user" class="search-input" placeholder="Cari pengurus..." />
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-admin-users">
+              <thead>
+                <tr>
+                  <th>NIP</th>
+                  <th>Nama</th>
+                  <th>Jabatan / Cabor</th>
+                  <th>Peran</th>
+                  <th>Email Google</th>
+                  <th>Status</th>
+                  <th>Simpan</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL FORM INPUT (PEMASUKAN, RENCANA, PERMINTAAN, KEGIATAN, DECIDE)   -->
+  <!-- ===================================================================== -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Form Input</h3>
+        <button type="button" id="btn-close-modal" class="icon-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
